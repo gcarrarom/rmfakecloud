@@ -4,6 +4,7 @@ package exporter
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -394,13 +395,13 @@ func (p *PdfGenerator) initBackgroundPages(r io.ReadSeeker) error {
 
 		// Check if PDF is encrypted and handle with pdfcpu
 		rs := bytes.NewReader(pdfBytes)
-		ctx, err := api.ReadContext(rs, model.NewDefaultConfiguration())
+		pdfctx, err := api.ReadContext(context.Background(), rs, model.NewDefaultConfiguration())
 		if err != nil {
 			return fmt.Errorf("failed to read PDF: %w", err)
 		}
 
 		// Check if encrypted by checking if Encrypt field exists
-		if ctx.XRefTable.Encrypt != nil {
+		if pdfctx.XRefTable.Encrypt != nil {
 			logrus.Info("PDF is encrypted - pdfcpu will handle decryption")
 			// pdfcpu's ReadContext already handles decryption with empty password
 		}

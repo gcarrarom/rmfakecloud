@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -19,7 +20,7 @@ func TestOverlayPDFNormalizesC2PAAssociatedFileRelationship(t *testing.T) {
 }
 
 func TestOverlayPDFUsesZeroRotation(t *testing.T) {
-	wm, err := api.PDFMultiWatermarkForReadSeeker(bytes.NewReader(nil), 1, 1, "pos:bl, scale:1 abs, rot:0", true, false, types.POINTS)
+	wm, err := api.PDFMultiWatermarkForReadSeeker(context.Background(), bytes.NewReader(nil), 1, 1, "pos:bl, scale:1 abs, rot:0", true, false, types.POINTS)
 
 	require.NoError(t, err)
 	require.Equal(t, float64(0), wm.Rotation)

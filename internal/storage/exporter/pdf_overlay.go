@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"regexp"
@@ -42,13 +43,14 @@ func OverlayPDF(background, annotations io.ReadSeeker, output io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("failed to transform annotation PDF: %w", err)
 	}
-	wm, err := api.PDFMultiWatermarkForReadSeeker(bytes.NewReader(annotationBytes), 1, 1, "pos:bl, scale:1 abs, rot:0", true, false, types.POINTS)
+	ctx := context.Background()
+	wm, err := api.PDFMultiWatermarkForReadSeeker(ctx, bytes.NewReader(annotationBytes), 1, 1, "pos:bl, scale:1 abs, rot:0", true, false, types.POINTS)
 	if err != nil {
 		return fmt.Errorf("failed to create annotation overlay: %w", err)
 	}
 	wm.Dx = placement.X
 	wm.Dy = placement.Y
-	if err := api.AddWatermarks(bytes.NewReader(backgroundBytes), output, nil, wm, conf); err != nil {
+	if err := api.AddWatermarks(ctx, bytes.NewReader(backgroundBytes), output, nil, wm, conf); err != nil {
 		return fmt.Errorf("failed to overlay annotations: %w", err)
 	}
 	return nil
@@ -62,22 +64,23 @@ type artworkPlacement struct {
 var pdfImageTransform = regexp.MustCompile(`(?m)([-+]?\d*\.?\d+)\s+[-+]?\d*\.?\d+\s+[-+]?\d*\.?\d+\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+cm\s*/[^\s]+\s+Do`)
 
 func transformAnnotationPDF(annotation []byte, placement artworkPlacement, conf *model.Configuration) ([]byte, error) {
-	dims, err := api.PageDims(bytes.NewReader(annotation), conf)
+	ctx := context.Background()
+	dims, err := api.PageDims(ctx, bytes.NewReader(annotation), conf)
 	if err != nil {
 		return nil, err
 	}
 	if len(dims) == 0 || dims[0].Width <= 0 || dims[0].Height <= 0 {
 		return nil, fmt.Errorf("annotation PDF has no usable page dimensions")
 	}
-	ctx, err := api.ReadAndValidate(bytes.NewReader(annotation), conf)
+	pdfctx, err := api.ReadAndValidate(ctx, bytes.NewReader(annotation), conf)
 	if err != nil {
 		return nil, err
 	}
-	page, _, _, err := ctx.XRefTable.PageDict(1, false)
+	page, _, _, err := pdfctx.XRefTable.PageDict(ctx, 1, false)
 	if err != nil {
 		return nil, err
 	}
-	content, err := ctx.XRefTable.PageContent(page, 1)
+	content, err := pdfctx.XRefTable.PageContent(page, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -85,14 +88,14 @@ func transformAnnotationPDF(annotation []byte, placement artworkPlacement, conf 
 		placement.Width/dims[0].Width,
 		placement.Height/dims[0].Height,
 		content)
-	stream, err := ctx.XRefTable.NewStreamDictForBuf([]byte(transformed))
+	stream, err := pdfctx.XRefTable.NewStreamDictForBuf([]byte(transformed))
 	if err != nil {
 		return nil, err
 	}
 	if err := stream.Encode(); err != nil {
 		return nil, err
 	}
-	streamRef, err := ctx.XRefTable.IndRefForNewObject(*stream)
+	streamRef, err := pdfctx.XRefTable.IndRefForNewObject(*stream)
 	if err != nil {
 		return nil, err
 	}
@@ -103,22 +106,23 @@ func transformAnnotationPDF(annotation []byte, placement artworkPlacement, conf 
 	})
 
 	var output bytes.Buffer
-	if err := api.Write(ctx, &output, conf); err != nil {
+	if err := api.Write(ctx, pdfctx, &output, conf); err != nil {
 		return nil, err
 	}
 	return output.Bytes(), nil
 }
 
 func inspectArtworkPlacement(background []byte, conf *model.Configuration) (artworkPlacement, error) {
-	ctx, err := api.ReadAndValidate(bytes.NewReader(background), conf)
+	ctx := context.Background()
+	pdfctx, err := api.ReadAndValidate(ctx, bytes.NewReader(background), conf)
 	if err != nil {
 		return artworkPlacement{}, err
 	}
-	page, _, _, err := ctx.XRefTable.PageDict(1, false)
+	page, _, _, err := pdfctx.XRefTable.PageDict(ctx, 1, false)
 	if err != nil {
 		return artworkPlacement{}, err
 	}
-	content, err := ctx.XRefTable.PageContent(page, 1)
+	content, err := pdfctx.XRefTable.PageContent(page, 1)
 	if err != nil {
 		return artworkPlacement{}, err
 	}
