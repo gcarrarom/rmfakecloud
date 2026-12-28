@@ -1,3 +1,9 @@
+# 0.0.89
+
+## Improvements
+
+- Add an option to download the original EPUB from the web reader.
+
 # 0.0.84
 
 ## Improvements

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Button, ButtonGroup, Form, Spinner } from "react-bootstrap";
 import Navbar from "react-bootstrap/Navbar";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa6";
+import { AiOutlineDownload } from "react-icons/ai";
 import apiservice from "../../services/api.service";
 import NameTag from "../../components/NameTag";
 import constants from "../../common/constants";
@@ -261,6 +262,19 @@ export default function EpubViewer({ file, onSelect }) {
     }
   };
 
+  const onDownload = () => {
+    apiservice.download(data.id, "epub").then((blob) => {
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${data.name}.epub`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    }).catch(() => {});
+  };
+
   if (loading) return <div className="text-center p-5"><Spinner animation="border" /> Loading EPUB...</div>;
   if (error) return <Alert variant="danger" className="m-3">{error}</Alert>;
   const current = chapters[chapter];
@@ -280,6 +294,9 @@ export default function EpubViewer({ file, onSelect }) {
           <span style={{ margin: "0 10px" }}>Page {displayedPage}{hasCompletePageCount ? ` of ${knownTotal}` : ""}</span>
         </div>
         <div className="d-flex align-items-center gap-2 flex-wrap">
+          <Button size="sm" variant="outline-secondary" onClick={onDownload} title="Download original EPUB">
+            <AiOutlineDownload /> Download EPUB
+          </Button>
           <Form.Control size="sm" type="number" min="1" value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={commitPageInput} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitPageInput(); event.currentTarget.blur(); } }} aria-label="Jump to page" style={{ width: "6rem" }} />
           <Form.Select size="sm" value={chapter} onChange={(event) => { setRestoring(false); setChapter(Number(event.target.value)); setPage(0); }} aria-label="Jump to chapter" style={{ width: "12rem" }}>
             {chapters.map((item, index) => <option key={item.href} value={index}>{item.title || `Chapter ${index + 1}`}</option>)}
